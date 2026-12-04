@@ -26,7 +26,3 @@ add_subdirectory(
 )
 
 setup_geode_mod(${PROJECT_NAME}
-    EXTERNALS
-        geode.node-ids:*
-)
-

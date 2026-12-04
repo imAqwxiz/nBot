@@ -6,15 +6,15 @@
   },
   "id": "aqwxiz.nbot",
   "name": "nBot",
-  "version": "1.1.0",
+  "version": "1.0.0",
   "developer": "Ananas Devs",
   "description": "A Geometry Dash macro recorder and playback tool.",
-  "tags": [
-    "utility",
-    "enhancement"
-  ],
-  "dependencies": {
-    "geode.node-ids": "*"
-  }
+  "tags": ["utility", "enhancement"],
+  "dependencies": [
+    {
+      "id": "geode.node-ids",
+      "version": "v1.22.0",
+      "importance": "required"
+    }
+  ]
 }
-
