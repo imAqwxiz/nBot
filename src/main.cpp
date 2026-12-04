@@ -2,7 +2,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #include <imgui-cocos.hpp>
-#include "nbot_ui.h"
+#include "nbot_ui.hpp"
 
 using namespace geode::prelude;
 
