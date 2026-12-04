@@ -10,38 +10,55 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build:
-    name: Build (${{ matrix.platform }})
+  android:
+    name: Build Android64
     runs-on: ubuntu-latest
 
-    strategy:
-      fail-fast: false
-      matrix:
-        platform:
-          - Android64
-          - Windows
-
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Setup Geode SDK
-        uses: geode-sdk/cli@main
-        with:
-          sdk: latest
-
-      - name: Configure CMake
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
-
       - name: Build nBot
-        run: cmake --build build --config Release --parallel
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          sdk: 5.11.2
+          target: Android64
+          build-config: Release
 
-      - name: Upload build artifacts
+      - name: Upload Android64
         uses: actions/upload-artifact@v4
         with:
-          name: nBot-${{ matrix.platform }}
-          path: build/**/*.geode
+          name: nBot-Android64
+          path: ${{ steps.build.outputs.build-output }}
+
+  windows:
+    name: Build Win64
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build nBot
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          sdk: 5.11.2
+          target: Win64
+          build-config: Release
+
+      - name: Upload Win64
+        uses: actions/upload-artifact@v4
+        with:
+          name: nBot-Win64
+          path: ${{ steps.build.outputs.build-output }}
 
