@@ -18,3 +18,6 @@ CPMAddPackage("gh:matcool/gd-imgui-cocos#main")
 target_link_libraries(${PROJECT_NAME} imgui-cocos)
 
 setup_geode_mod(${PROJECT_NAME})
+	EXTERNALS
+	  geode.node-ids:*
+)
