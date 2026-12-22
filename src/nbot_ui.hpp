@@ -1,17 +1,13 @@
 #pragma once
 #include <imgui.h> // provided by imgui-cocos (gd-imgui-cocos)
+#include <string>
 
 namespace nbot {
 
 struct State {
-    int tab = 0;                       // 0 Recorder, 1 Macros, 2 Assist, 3 Settings
+    int tab = 0;                       // 0 Recorder, 1 Macros
     char name[64] = "my_macro";
-    int tps = 240;
-    float speed = 1.0f;
-    bool frameAdvance = false;
-    bool hitboxes = false;
-    bool practiceFix = true;
-    bool inputDisplay = true;
+    std::string report;
     bool open = true;                  // set to false by the UI when the user taps the close button
     float tabAnim = 1.0f;              // internal: tab fade-in
 };
