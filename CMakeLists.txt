@@ -14,6 +14,9 @@ endif()
 
 add_library(${PROJECT_NAME} SHARED
     src/main.cpp
+    src/core.cpp
+    src/nbot_ui.cpp
+    shared/nbm.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE

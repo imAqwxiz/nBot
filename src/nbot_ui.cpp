@@ -1,4 +1,5 @@
-#include "nbot_ui.h"
+#include "nbot_ui.hpp"
+#include "core.hpp"
 #include <imgui_internal.h>
 #include <Geode/Geode.hpp>
 #include <algorithm>
@@ -105,79 +106,46 @@ void Toggle(const char* label, bool* value) {
 float Third() { return (ImGui::GetContentRegionAvail().x - dp(20)) / 3.0f; }
 
 void Recorder(State& s) {
+    auto& engine = Engine::get();
     ImGui::TextColored(ImColor(MUTED), "Macro name");
     ImGui::SetNextItemWidth(-FLT_MIN);
     ImGui::InputText("##name", s.name, sizeof(s.name));
-
-    // Record / Play / Stop are intentionally not wired up yet.
     float w = Third();
-    if (Button("Record", ImVec2(w, dp(72)), 0, TEXT, RED, 17)) { /* TODO */ }
+    if (Button("Record", ImVec2(w, dp(72)), 0, TEXT, RED, 17)) engine.record(s.name);
     ImGui::SameLine(0, dp(10));
-    if (Button("Play", ImVec2(w, dp(72)), 0, TEXT, ACCENT, 17)) { /* TODO */ }
+    if (Button("Play", ImVec2(w, dp(72)), 0, TEXT, ACCENT, 17)) engine.play(s.name);
     ImGui::SameLine(0, dp(10));
-    if (Button("Stop", ImVec2(w, dp(72)), 0, TEXT, LINE, 17)) { /* TODO */ }
-
-    const char* titles[] = { "Frame", "Inputs", "Time" };
-    const char* values[] = { "0", "0", "0.00s" };
-    ImVec2 p = ImGui::GetCursorScreenPos();
-    ImDrawList* d = ImGui::GetWindowDrawList();
-    for (int i = 0; i < 3; i++) {
-        ImVec2 a(p.x + i * (w + dp(10)), p.y);
-        d->AddRectFilled(a, ImVec2(a.x + w, a.y + dp(68)), Fade(CARD), dp(10));
-        TextAt(ImVec2(a.x + dp(12), a.y + dp(10)), MUTED, titles[i], 12);
-        TextAt(ImVec2(a.x + dp(12), a.y + dp(32)), TEXT, values[i], 22);
-    }
-    ImGui::Dummy(ImVec2(0, dp(68)));
-
-    p = ImGui::GetCursorScreenPos();
-    float full = ImGui::GetContentRegionAvail().x;
-    d->AddRectFilled(p, ImVec2(p.x + full, p.y + dp(90)), Fade(CARD), dp(10));
-    TextAt(ImVec2(p.x + dp(12), p.y + dp(10)), MUTED, "Input timeline", 13);
-    float step = (full - dp(24)) / 48.0f;
-    for (int i = 0; i < 48; i++) {
-        float x = p.x + dp(12) + i * step;
-        d->AddRectFilled(ImVec2(x, p.y + dp(66)), ImVec2(x + step * 0.7f, p.y + dp(76)), Fade(LINE), dp(2));
-    }
-    ImGui::Dummy(ImVec2(0, dp(90)));
+    if (Button("Stop", ImVec2(w, dp(72)), 0, TEXT, LINE, 17)) engine.stop();
+    ImGui::TextWrapped("%s", engine.status().c_str());
+    ImGui::Text("Frame %u    Inputs %zu", engine.frame(), engine.inputs());
 }
 
-void Macros() {
-    ImVec2 p = ImGui::GetCursorScreenPos();
-    ImVec2 b(p.x + ImGui::GetContentRegionAvail().x, p.y + dp(110));
-    ImGui::GetWindowDrawList()->AddRectFilled(p, b, Fade(CARD), dp(10));
-    TextCentered(p, b, MUTED, "No macros yet");
-    ImGui::Dummy(ImVec2(0, dp(110)));
-}
-
-void Assist(State& s) {
-    ImGui::Text("Speedhack");
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    ImGui::SliderFloat("##speed", &s.speed, 0.1f, 2.0f, "%.1fx", ImGuiSliderFlags_AlwaysClamp);
-    Toggle("Frame advance", &s.frameAdvance);
-    Toggle("Show hitboxes", &s.hitboxes);
-    Toggle("Practice mode fixes", &s.practiceFix);
-    Toggle("Input display", &s.inputDisplay);
-}
-
-void Settings(State& s) {
-    ImGui::TextColored(ImColor(MUTED), "Ticks per second");
-    float w = Third();
-    const int options[] = { 240, 360, 480 };
-    for (int i = 0; i < 3; i++) {
-        char label[8];
-        snprintf(label, sizeof(label), "%d", options[i]);
-        if (i) ImGui::SameLine(0, dp(10));
-        bool on = s.tps == options[i];
-        if (Button(label, ImVec2(w, dp(52)), on ? ACCENT : CARD, on ? BG : TEXT)) s.tps = options[i];
+void Macros(State& s) {
+    auto names = Engine::get().list();
+    if (names.empty()) ImGui::TextColored(ImColor(MUTED), "No macros yet");
+    for (auto const& n : names) {
+        if (Button(n.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, dp(48)), CARD, TEXT)) {
+            snprintf(s.name, sizeof(s.name), "%s", n.c_str());
+            nbm::Macro m;
+            if (Engine::get().inspect(n, m)) {
+                auto r = nbm::analyze(m);
+                char text[256];
+                snprintf(text, sizeof(text), "%s: %zu presses, %zu releases\nOut of order %zu, double press %zu, stray release %zu, unreleased %zu",
+                         n.c_str(), r.presses, r.releases, r.outOfOrder, r.duplicatePresses, r.orphanReleases, r.unreleased);
+                s.report = text;
+            } else {
+                s.report = Engine::get().status();
+            }
+        }
     }
+    ImGui::TextWrapped("%s", s.report.c_str());
 }
 
 // Lets a finger drag scroll the content area (but not while using a slider or text box).
 void TouchScroll() {
     ImGuiIO& io = ImGui::GetIO();
     ImGuiWindow* win = ImGui::GetCurrentWindow();
-    bool slider = ImGui::GetActiveID() == win->GetID("##speed");
-    if (!slider && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
+        if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
         ImGui::IsMouseDragging(0, dp(8))) {
         ImGui::SetScrollY(ImGui::GetScrollY() - io.MouseDelta.y);
         if (ImGui::GetActiveID() && io.MouseDelta.y != 0) ImGui::ClearActiveID(); // cancel the tap
@@ -201,7 +169,7 @@ void Draw(State& s) { Draw(s, AutoScale(), Insets{}); }
 void Draw(State& s, float scale, Insets safe) {
     S = scale > 0 ? scale : 1.0f;
     ImGuiIO& io = ImGui::GetIO();
-    const char* tabs[] = { "Recorder", "Macros", "Assist", "Settings" };
+    const char* tabs[] = { "Recorder", "Macros" };
 
     ImVec2 origin(safe.left, safe.top);
     ImVec2 area(io.DisplaySize.x - safe.left - safe.right, io.DisplaySize.y - safe.top - safe.bottom);
@@ -243,9 +211,9 @@ void Draw(State& s, float scale, Insets safe) {
                      ImVec2(logo.x, logo.y + dp(12)), ImVec2(logo.x - dp(12), logo.y), ACCENT);
     TextAt(ImVec2(origin.x + dp(46), origin.y + dp(15)), TEXT, "nBot", 24);
 
-    float tabW = portrait ? (area.x - dp(40)) / 4.0f : side - dp(20);
-    float tabH = portrait ? dp(52) : ImMin(dp(52), (area.y - dp(60) - dp(40)) / 4.0f);
-    for (int i = 0; i < 4; i++) {
+    float tabW = portrait ? (area.x - dp(24)) / 2.0f : side - dp(20);
+    float tabH = portrait ? dp(52) : ImMin(dp(52), (area.y - dp(60) - dp(40)) / 2.0f);
+    for (int i = 0; i < 2; i++) {
         ImGui::SetCursorScreenPos(portrait ? ImVec2(navA.x + dp(8) + i * (tabW + dp(8)), navA.y + dp(8))
                                            : ImVec2(origin.x + dp(10), origin.y + dp(60) + i * (tabH + dp(8))));
         bool on = s.tab == i;
@@ -279,12 +247,7 @@ void Draw(State& s, float scale, Insets safe) {
             FontSize title(dp(22));
             ImGui::TextUnformatted(tabs[s.tab]);
         }
-        switch (s.tab) {
-            case 0: Recorder(s); break;
-            case 1: Macros(); break;
-            case 2: Assist(s); break;
-            default: Settings(s); break;
-        }
+        if (s.tab == 0) Recorder(s); else Macros(s);
         TouchScroll();
         ImGui::PopStyleVar();
     }
